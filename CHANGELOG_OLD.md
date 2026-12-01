@@ -1,4 +1,8 @@
 # Older changes
+## 0.5.1 (2026-11-15)
+* (IggePop) documentation updated: active states, tooltips on tap, start and pause in the toolbar, the new layout functions
+* (IggePop) the types of ioBroker are a direct development dependency (finding W048 of the repository checker)
+
 ## 0.5.0 (2026-11-15)
 * (IggePop) button "Show everything" in the toolbar: zooms and scrolls so that the whole chart is visible
 * (IggePop) button "Show the grid" in the toolbar: hides or shows the dots of the background
