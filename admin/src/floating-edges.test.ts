@@ -9,6 +9,7 @@ import {
     getLabelStackOffsets,
     getParallelOffsets,
     isValidAnchor,
+    keepAnchor,
     leaderLineEnd,
     loopLabelTransform,
     nearestAnchor,
@@ -234,6 +235,29 @@ describe("floating-edges => anchors set by the user", () => {
         expect(nearestAnchor(box(0, 0), { x: 140, y: 10 })).to.deep.equal({ side: "right", pos: 0.2 });
         // a point inside of the node: the closest side
         expect(nearestAnchor(box(0, 0), { x: 50, y: 45 })).to.deep.equal({ side: "bottom", pos: 0.5 });
+    });
+
+    it("keeps an anchor in place when the node is resized", () => {
+        // wider to the right: a point on the top side stays at x = 25
+        expect(keepAnchor({ side: "top", pos: 0.25 }, box(0, 0), box(0, 0, 200, 50))).to.deep.equal({
+            side: "top",
+            pos: 0.125,
+        });
+        // higher upwards (the node moves up): a point on the right side stays at y = 40
+        expect(keepAnchor({ side: "right", pos: 0.8 }, box(0, 0), box(0, -50, 100, 100))).to.deep.equal({
+            side: "right",
+            pos: 0.9,
+        });
+        // only the other direction changed: unchanged
+        expect(keepAnchor({ side: "left", pos: 0.5 }, box(0, 0), box(0, 0, 300, 50))).to.deep.equal({
+            side: "left",
+            pos: 0.5,
+        });
+        // the side became shorter than the position of the point: at its end
+        expect(keepAnchor({ side: "bottom", pos: 0.9 }, box(0, 0), box(0, 0, 50, 50))).to.deep.equal({
+            side: "bottom",
+            pos: 1,
+        });
     });
 
     it("rejects invalid anchors", () => {

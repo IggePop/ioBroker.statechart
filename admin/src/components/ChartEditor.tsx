@@ -132,7 +132,7 @@ import type {
     SizeMatch,
     TransitionFlowEdge,
 } from "../flow-model";
-import { getLabelStackOffsets, getParallelOffsets, isValidAnchor } from "../floating-edges";
+import { getLabelStackOffsets, getParallelOffsets, isValidAnchor, keepAnchor } from "../floating-edges";
 import { getDeclarations, validateChart } from "../../../src/lib/chart-validation";
 import { findSymbolUsages } from "../../../src/lib/chart-analysis";
 import type { SymbolUsage } from "../../../src/lib/chart-analysis";
@@ -558,8 +558,116 @@ function ChartEditorInner({
         [getRect],
     );
 
+    /**
+     * The nodes which are being resized: their rectangle and the anchors of their transitions when resizing started.
+     * Positions of the anchors are relative to the length of the side, they are converted so the ends stay in place.
+     */
+    const resizeStart = useRef(
+        new Map<
+            string,
+            {
+                rect: Rect;
+                position: { x: number; y: number };
+                anchors: Map<string, { source?: EdgeAnchor; target?: EdgeAnchor }>;
+            }
+        >(),
+    );
+
+    /**
+     * Keeps the fixed ends of transitions in place while a node is resized
+     *
+     * @param changes The changes of the nodes, before they are applied
+     */
+    const keepAnchorsWhileResizing = useCallback(
+        (changes: Parameters<OnNodesChange<ChartFlowNode>>[0]): void => {
+            const updates: {
+                anchors: Map<string, { source?: EdgeAnchor; target?: EdgeAnchor }>;
+                before: Rect;
+                after: Rect;
+            }[] = [];
+            for (const change of changes) {
+                if (change.type !== "dimensions") {
+                    continue;
+                }
+                if (!change.resizing) {
+                    if (change.resizing === false) {
+                        resizeStart.current.delete(change.id);
+                    }
+                    continue;
+                }
+                let start = resizeStart.current.get(change.id);
+                if (!start) {
+                    const rect = getRect(change.id);
+                    const node = reactFlow.getInternalNode(change.id);
+                    if (!rect || !node) {
+                        continue;
+                    }
+                    const anchors = new Map<string, { source?: EdgeAnchor; target?: EdgeAnchor }>();
+                    for (const edge of reactFlow.getEdges()) {
+                        const transition = edge.data?.transition;
+                        const source =
+                            edge.source === change.id && isValidAnchor(transition?.sourceAnchor)
+                                ? transition.sourceAnchor
+                                : undefined;
+                        const target =
+                            edge.target === change.id && isValidAnchor(transition?.targetAnchor)
+                                ? transition.targetAnchor
+                                : undefined;
+                        if (source || target) {
+                            anchors.set(edge.id, { source, target });
+                        }
+                    }
+                    start = { rect, position: { ...node.position }, anchors };
+                    resizeStart.current.set(change.id, start);
+                }
+                if (!start.anchors.size || !change.dimensions) {
+                    continue;
+                }
+                // resizing at the left or top side also moves the node
+                const moved = changes.find(c => c.type === "position" && c.id === change.id);
+                const position =
+                    (moved?.type === "position" ? moved.position : undefined) ??
+                    reactFlow.getInternalNode(change.id)?.position ??
+                    start.position;
+                updates.push({
+                    anchors: start.anchors,
+                    before: start.rect,
+                    after: {
+                        x: start.rect.x + position.x - start.position.x,
+                        y: start.rect.y + position.y - start.position.y,
+                        width: change.dimensions.width,
+                        height: change.dimensions.height,
+                    },
+                });
+            }
+            if (!updates.length) {
+                return;
+            }
+            setEdges(eds =>
+                eds.map(edge => {
+                    let transition = edge.data?.transition;
+                    for (const { anchors, before, after } of updates) {
+                        const anchor = anchors.get(edge.id);
+                        if (anchor && transition) {
+                            transition = {
+                                ...transition,
+                                ...(anchor.source ? { sourceAnchor: keepAnchor(anchor.source, before, after) } : {}),
+                                ...(anchor.target ? { targetAnchor: keepAnchor(anchor.target, before, after) } : {}),
+                            };
+                        }
+                    }
+                    return transition && transition !== edge.data?.transition
+                        ? { ...edge, data: { ...edge.data, transition } }
+                        : edge;
+                }),
+            );
+        },
+        [getRect, reactFlow],
+    );
+
     const onNodesChange = useCallback<OnNodesChange<ChartFlowNode>>(
         changes => {
+            keepAnchorsWhileResizing(changes);
             // selection and measuring are no modifications of the chart
             if (changes.some(c => c.type === "remove")) {
                 // removing states also removes their transitions: one step
@@ -573,7 +681,7 @@ function ChartEditorInner({
             }
             setNodes(nds => applyNodeChanges(changes, nds));
         },
-        [record],
+        [record, keepAnchorsWhileResizing],
     );
 
     const onEdgesChange = useCallback<OnEdgesChange<TransitionFlowEdge>>(

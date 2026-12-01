@@ -197,6 +197,24 @@ export function anchorPoint(box: Box, anchor: EdgeAnchor): BorderPoint {
 }
 
 /**
+ * The anchor after the node was resized: the point stays where it was on its side, unless the side became too short
+ *
+ * @param anchor The anchor on the node before resizing
+ * @param before The node before resizing
+ * @param after The node after resizing
+ */
+export function keepAnchor(anchor: EdgeAnchor, before: Box, after: Box): EdgeAnchor {
+    const horizontal = anchor.side === "top" || anchor.side === "bottom";
+    const along = horizontal ? before.x + anchor.pos * before.width : before.y + anchor.pos * before.height;
+    const length = horizontal ? after.width : after.height;
+    if (length <= 0) {
+        return anchor;
+    }
+    const pos = (along - (horizontal ? after.x : after.y)) / length;
+    return { side: anchor.side, pos: Math.min(1, Math.max(0, pos)) };
+}
+
+/**
  * The anchor on the border of a node which is closest to a point, used while an end of an edge is dragged
  *
  * @param box The node
