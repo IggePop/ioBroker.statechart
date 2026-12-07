@@ -33,6 +33,10 @@ updates:
       # @typescript-eslint (from @iobroker/eslint-config) does not support TypeScript 7 yet
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # React Flow 13 removed applyNodeChanges/applyEdgeChanges, which the editor uses: the update needs a
+      # migration of the editor, it is done by hand
+      - dependency-name: "@xyflow/react"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
