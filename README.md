@@ -153,7 +153,7 @@ Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 ## License
 MIT License
 
-Copyright (c) 2026 IggePop <mail@igge.org>
+Copyright (c) 2026-2027 IggePop <mail@igge.org>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
